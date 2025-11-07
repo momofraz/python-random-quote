@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>FEMA PA Funding Request — Prototype</title>
+<meta name="color-scheme" content="light dark">
+<style>
+  :root{
+    --brand:#0b5cab;--accent:#2fa3a1;--warn:#b45309;--error:#b91c1c;--ok:#065f46;
+    --bg:#f7fafc;--ink:#0a2540;--card:#fff;--muted:#64748b;--ring:#7dd3fc
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0b1220;--ink:#dbeafe;--card:#0f172a;--muted:#94a3b8}
+    header{box-shadow:0 1px 0 rgba(255,255,255,.08) inset}
+  }
+  *{box-sizing:border-box}
+  body{font-family:Segoe UI,Arial,system-ui,sans-serif;background:var(--bg);margin:0;color:var(--ink);line-height:1.45}
+  header{background:var(--brand);color:#fff;padding:14px 24px;position:sticky;top:0;z-index:5}
+  h1{margin:0;font-size:20px}
+  nav{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  nav button{background:#fff;border:0;border-radius:20px;padding:8px 14px;color:#0a2540;cursor:pointer}
+  nav button[aria-current="page"]{background:#dbeafe}
+  main{padding:18px 24px}
+  .card{background:var(--card);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:16px;margin:12px 0}
+  label{display:block;margin-top:10px;font-weight:600}
+  .help{font-weight:400;color:var(--muted);font-size:.9rem;margin-top:4px}
+  input[type=text],input[type=number],select,textarea{
+    width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:transparent;color:inherit
+  }
+  input:focus,select:focus,textarea:focus,button:focus{
+    outline:2px solid var(--ring);outline-offset:1px;box-shadow:0 0 0 2px var(--ring)
+  }
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .status{display:inline-block;padding:4px 10px;border-radius:12px;font-size:12px}
+  .badge-warn{background:#fff7ed;color:var(--warn)}
+  .badge-ok{background:#dcfce7;color:var(--ok)}
+  .actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  button{cursor:pointer}
+  button.primary{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 14px}
+  button.secondary{background:#e2e8f0;color:#0a2540;border:0;border-radius:10px;padding:10px 14px}
+  button.ghost{background:transparent;border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px}
+  .split{display:flex;gap:16px;flex-wrap:wrap}
+  .grow{flex:1 1 380px}
+  #chat{height:260px;border:1px solid #cbd5e1;border-radius:10px;padding:8px;overflow:auto;background:var(--card)}
+  .msg{margin:8px 0;max-width:80%;padding:8px;border-radius:10px}
+  .me{background:#e2f3ff;color:#0a2540;align-self:flex-end}
+  .bot{background:#f1f5f9}
+  table{width:100%;border-collapse:collapse}
+  th,td{border-bottom:1px solid #e5e7eb;padding:10px;text-align:left}
+  .pill{padding:4px 8px;border-radius:12px;background:#eef2ff;color:#3730a3;font-size:12px}
+  #jsonOut{white-space:pre;background:#0b1020;color:#b7e3ff;padding:12px;border-radius:10px;overflow:auto;max-height:340px}
+  .mic{display:inline-flex;gap:6px;align-items:center}
+  .numberpair{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+  .totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}
+  .kpi{background:color-mix(in oklab, var(--brand) 8%, transparent);border:1px solid #cbd5e1;border-radius:10px;padding:10px}
+  .kpi b{display:block;font-size:1rem}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  @media print{
+    header,nav,.actions{display:none !important}
+    main{padding:0}
+    .card{box-shadow:none;border:1px solid #cbd5e1;margin:8px 0}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Automated FEMA Public Assistance (PA) Funding Request — Working Prototype</h1>
+    <nav role="tablist" aria-label="Primary">
+      <button role="tab" aria-selected="true" aria-current="page" onclick="show('apply', this)">1) Apply</button>
+      <button role="tab" onclick="show('agent', this)">2) Virtual Agent</button>
+      <button role="tab" onclick="show('dashboard', this)">3) Dashboard</button>
+      <button role="tab" onclick="show('review', this)">4) Review &amp; Submit</button>
+      <button role="tab" onclick="show('help', this)">Policy Help</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="apply" class="card" aria-labelledby="apply-h2">
+      <div class="split">
+        <div class="grow">
+          <h2 id="apply-h2">1) Application Form <span id="statusBadge" class="status badge-warn">Draft</span></h2>
+          <form id="appForm" novalidate>
+            <fieldset>
+              <legend class="sr-only">Applicant &amp; Incident</legend>
+              <div class="row">
+                <div>
+                  <label for="applicantType">Applicant Type</label>
+                  <select id="applicantType" name="applicantType" required>
+                    <option value="SLTT">State/Local/Tribal/Territorial</option>
+                    <option value="PNP">Private Nonprofit (eligible)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="disasterNumber">Disaster Number</label>
+                  <input id="disasterNumber" name="disasterNumber" type="text" inputmode="numeric" pattern="\d{4,}" placeholder="e.g., 4614" aria-describedby="disasterHelp"/>
+                  <div id="disasterHelp" class="help">4+ digits (FEMA declaration number)</div>
+                </div>
+                <div>
+                  <label for="disasterType">Disaster Type</label>
+                  <select id="disasterType" name="disasterType">
+                    <option>Severe Storm</option><option>Flood</option><option>Hurricane</option>
+                    <option>Wildfire</option><option>Tornado</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="paCategory">PA Category</label>
+                  <select id="paCategory" name="paCategory">
+                    <option value="A">A — Debris Removal</option>
+                    <option value="B">B — Emergency Protective Measures</option>
+                    <option value="C">C — Roads &amp; Bridges</option>
+                    <option value="D">D — Water Control Facilities</option>
+                    <option value="E">E — Public Buildings &amp; Equipment</option>
+                    <option value="F">F — Public Utilities</option>
+                    <option value="G">G — Parks, Recreational, Other</option>
+                  </select>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend class="sr-only">Financials</legend>
+              <div class="row">
+                <div>
+                  <label for="eligibleCost">Estimated Eligible Cost ($)</label>
+                  <input id="eligibleCost" name="eligibleCost" type="text" inputmode="decimal" placeholder="0.00"/>
+                </div>
+                <div>
+                  <label for="insurance">Insurance Proceeds Applied ($)</label>
+                  <input id="insurance" name="insurance" type="text" inputmode="decimal" placeholder="0.00"/>
+                </div>
+                <div>
+                  <label for="otherAid">SBA/Other Assistance ($)</label>
+                  <input id="otherAid" name="otherAid" type="text" inputmode="decimal" placeholder="0.00"/>
+                </div>
+                <div>
+                  <label for="fedShare">Cost Share (Federal %)</label>
+                  <div class="numberpair">
+                    <input id="fedShare" name="fedShare" type="number" min="75" max="100" step="1" value="75" aria-describedby="shareHelp"/>
+                    <span>%</span>
+                  </div>
+                  <div id="shareHelp" class="help">Typical minimum 75% federal share</div>
+                </div>
+              </div>
+
+              <div class="totals" aria-live="polite">
+                <div class="kpi"><span class="help">Net Eligible (after insurance/other)</span><b id="kpiNet">$0.00</b></div>
+                <div class="kpi"><span class="help">Federal Share</span><b id="kpiFed">$0.00</b></div>
+                <div class="kpi"><span class="help">Non-Federal Share</span><b id="kpiNonFed">$0.00</b></div>
+                <div class="kpi"><span class="help">Project Size</span><b id="kpiSize">—</b></div>
+              </div>
+            </fieldset>
+
+            <label for="ddd">Damage Description &amp; Dimensions (DDD)</label>
+            <textarea id="ddd" name="ddd" rows="4" placeholder="Summarize damages, locations, dimensions, and cause."></textarea>
+
+            <div class="actions">
+              <button type="button" class="secondary mic" id="voiceBtn" aria-pressed="false" onclick="toggleVoice()">🎙️ Start Voice</button>
+              <button type="button" class="primary" onclick="runValidation()">Run Validation</button>
+              <button type="button" class="secondary" onclick="saveDraft()">Save Draft</button>
+              <button type="button" class="ghost" onclick="resetForm()">Reset</button>
+            </div>
+          </form>
+
+          <div id="validationResults" class="card" style="display:none" aria-live="assertive"></div>
+        </div>
+
+        <aside class="grow" aria-label="Quick tips">
+          <div class="card">
+            <h3 style="margin-top:0">Quick Tips</h3>
+            <ul>
+              <li>Fill cost fields; totals compute automatically.</li>
+              <li>Use voice: “cost 120000, insurance 10000, category E”.</li>
+              <li>Validation checks thresholds and DOB risks.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="agent" class="card" aria-labelledby="agent-h2" hidden>
+      <h2 id="agent-h2">2) Virtual Agent</h2>
+      <div id="chat" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="chatInput" type="text" placeholder="Ask about eligibility, thresholds, documents..." aria-label="Chat message"/>
+        <button class="primary" type="button" onclick="send()">Send</button>
+        <button class="ghost" type="button" onclick="seedExamples()">Examples</button>
+      </div>
+    </section>
+
+    <section id="dashboard" class="card" aria-labelledby="dash-h2" hidden>
+      <h2 id="dash-h2">3) Applications Dashboard</h2>
+      <div class="actions">
+        <button class="ghost" type="button" onclick="exportAll()">Export All</button>
+        <label class="ghost" style="display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px">
+          Import JSON <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importAll(event)"/>
+        </label>
+        <button class="secondary" type="button" onclick="clearAll()">Clear (local)</button>
+      </div>
+      <div class="card" style="overflow:auto">
+        <table aria-describedby="dashHelp">
+          <thead><tr><th>ID</th><th>Disaster</th><th>Category</th><th>Cost</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="dashHelp" class="help">Data stored only in your browser (localStorage).</div>
+      </div>
+    </section>
+
+    <section id="review" class="card" aria-labelledby="review-h2" hidden>
+      <h2 id="review-h2">4) Review, Approve &amp; Submit</h2>
+      <p>This simulates a final check and creates a <em>machine-readable dossier</em> for FEMA’s Grants Portal.</p>
+      <div class="actions">
+        <button class="primary" type="button" onclick="compileDossier()">Compile JSON Dossier</button>
+        <button class="secondary" type="button" onclick="downloadDossier()">Download JSON</button>
+        <button class="ghost" type="button" onclick="submitApp()">Mark Submitted</button>
+      </div>
+      <div id="jsonOut" style="display:none"></div>
+    </section>
+
+    <section id="help" class="card" aria-labelledby="help-h2" hidden>
+      <h2 id="help-h2">Policy Help (for Prototype)</h2>
+      <ul>
+        <li>Eligibility pillars: applicant, facility, work, cost (PAPPG v5). FY2025 small project min $4,000; large project threshold $1,062,900.</li>
+        <li>Uniform Guidance updates effective Oct 1, 2024: plain language, cybersecurity safeguards, Single Audit threshold changes; apply to new awards.</li>
+        <li>Duplication of Benefits (44 CFR 206.191): ensure insurance/SBA/other aid deductions; delivery sequence awareness.</li>
+      </ul>
+    </section>
+  </main>
+
+<script>
+/* ---------- Constants ---------- */
+const FY = 2025;
+const SMALL_MIN = 4000;           // FY2025
+const LARGE_THRESHOLD = 1062900;  // FY2025
+const CURRENCY = new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',maximumFractionDigits:2});
+
+/* ---------- Nav ---------- */
+function show(id, btn){
+  document.querySelectorAll('main > section').forEach(s=>s.hidden = s.id !== id);
+  document.querySelectorAll('nav button').forEach(b=>{
+    b.removeAttribute('aria-current'); b.setAttribute('aria-selected','false');
+  });
+  if(btn){ btn.setAttribute('aria-current','page'); btn.setAttribute('aria-selected','true'); }
+}
+
+/* ---------- Utils ---------- */
+const q = sel => document.querySelector(sel);
+const num = v => {
+  if (v==null) return 0;
+  const s = String(v).replace(/[\,\s$]/g,'');
+  const n = Number(s);
+  return Number.isFinite(n) ? n : 0;
+};
+function fmtMoneyInput(el){
+  const n = num(el.value);
+  el.value = n ? CURRENCY.format(n) : '';
+  computeTotals();
+}
+function parseMoneyInput(el){
+  // Keep raw numeric on input for better typing; format on blur.
+  el.addEventListener('blur', ()=>fmtMoneyInput(el));
+  el.addEventListener('focus', ()=>{
+    const n = num(el.value); el.value = n ? String(n) : '';
+  });
+}
+
+/* ---------- Bind inputs ---------- */
+['#eligibleCost','#insurance','#otherAid'].forEach(sel=>parseMoneyInput(q(sel)));
+['#eligibleCost','#insurance','#otherAid','#fedShare'].forEach(sel=> q(sel).addEventListener('input', computeTotals));
+
+/* ---------- Totals & Project Type ---------- */
+function computeTotals(){
+  const cost = num(q('#eligibleCost').value);
+  const ins  = num(q('#insurance').value);
+  const other= num(q('#otherAid').value);
+  const share= Number(q('#fedShare').value || 75);
+  const net = Math.max(0, cost - ins - other);
+
+  q('#kpiNet').textContent = CURRENCY.format(net);
+  const fedAmt = net * (share/100);
+  q('#kpiFed').textContent = CURRENCY.format(fedAmt);
+  q('#kpiNonFed').textContent = CURRENCY.format(Math.max(0, net - fedAmt));
+
+  q('#kpiSize').textContent = cost >= LARGE_THRESHOLD ? `Large (≥ ${CURRENCY.format(LARGE_THRESHOLD)})` :
+                               cost && cost >= SMALL_MIN ? `Small (< ${CURRENCY.format(LARGE_THRESHOLD)})` : '—';
+}
+
+/* ---------- Validation ---------- */
+function runValidation(){
+  const cost = num(q('#eligibleCost').value);
+  const ins  = num(q('#insurance').value);
+  const other= num(q('#otherAid').value);
+  const ddd  = q('#ddd').value.trim();
+
+  const res = [];
+  if (cost < SMALL_MIN){
+    res.push({t:`Cost (${CURRENCY.format(cost)}) is below FY${FY} minimum small project threshold of ${CURRENCY.format(SMALL_MIN)}.`, sev:'err'});
+  } else {
+    res.push({t:`Cost meets minimum small project threshold (${CURRENCY.format(SMALL_MIN)}).`, sev:'ok'});
+  }
+  res.push({t: cost >= LARGE_THRESHOLD ?
+            `Project classified as Large (≥ ${CURRENCY.format(LARGE_THRESHOLD)}).` :
+            `Project classified as Small (< ${CURRENCY.format(LARGE_THRESHOLD)}).`, sev:'info'});
+  const net = cost - ins - other;
+  if (net < 0){
+    res.push({t:`Potential Duplication of Benefits: insurance/other aid exceed costs by ${CURRENCY.format(Math.abs(net))}.`, sev:'err'});
+  } else {
+    res.push({t:`DOB check: net eligible costs after insurance/other aid = ${CURRENCY.format(net)}.`, sev:'ok'});
+  }
+  if (ddd.length < 40){
+    res.push({t:'DDD appears short; include cause, location, dimensions.', sev:'warn'});
+  } else {
+    res.push({t:'DDD length looks sufficient.', sev:'ok'});
+  }
+
+  const out = q('#validationResults');
+  out.replaceChildren(); // safer than innerHTML
+  const h3 = document.createElement('h3'); h3.textContent='Validation Results'; out.appendChild(h3);
+  const ul = document.createElement('ul');
+  res.forEach(r=>{
+    const li = document.createElement('li');
+    li.textContent = prefix(r.sev) + ' ' + r.t;
+    ul.appendChild(li);
+  });
+  out.appendChild(ul);
+  out.style.display='block';
+
+  const badge = q('#statusBadge');
+  badge.className = 'status ' + (res.some(r=>r.sev==='err') ? 'badge-warn' : 'badge-ok');
+  badge.textContent = res.some(r=>r.sev==='err') ? 'Needs Attention' : 'In Review';
+
+  function prefix(sev){ return {err:'❌', ok:'✅', info:'ℹ️', warn:'⚠️'}[sev] || '•'; }
+}
+
+/* ---------- Form state ---------- */
+function currentForm(){
+  return {
+    applicantType:q('#applicantType').value,
+    disasterNumber:q('#disasterNumber').value.trim(),
+    disasterType:q('#disasterType').value,
+    paCategory:q('#paCategory').value,
+    eligibleCost:num(q('#eligibleCost').value),
+    insurance:num(q('#insurance').value),
+    otherAid:num(q('#otherAid').value),
+    fedShare:Number(q('#fedShare').value || 75),
+    ddd:q('#ddd').value
+  };
+}
+function setForm(a){
+  q('#applicantType').value=a.applicantType||'SLTT';
+  q('#disasterNumber').value=a.disasterNumber||'';
+  q('#disasterType').value=a.disasterType||'Severe Storm';
+  q('#paCategory').value=a.paCategory||'A';
+  q('#eligibleCost').value = a.eligibleCost ? CURRENCY.format(a.eligibleCost) : '';
+  q('#insurance').value    = a.insurance ? CURRENCY.format(a.insurance) : '';
+  q('#otherAid').value     = a.otherAid ? CURRENCY.format(a.otherAid) : '';
+  q('#fedShare').value=a.fedShare ?? 75;
+  q('#ddd').value=a.ddd||'';
+  computeTotals();
+}
+function resetForm(){ q('#appForm').reset(); ['#eligibleCost','#insurance','#otherAid'].forEach(sel=>q(sel).value=''); q('#validationResults').style.display='none'; computeTotals(); }
+
+/* ---------- Storage & dashboard ---------- */
+function loadDB(){ return JSON.parse(localStorage.getItem('apps')||'[]'); }
+function saveDB(arr){ localStorage.setItem('apps', JSON.stringify(arr)); }
+function saveDraft(){
+  const obj = currentForm();
+  const now = new Date().toISOString();
+  const db = loadDB();
+  const existing = db.find(x=>x.id && x.id === window._openId);
+  if (existing){
+    Object.assign(existing, obj, {updatedAt:now});
+  } else {
+    const id = 'APP-' + Date.now();
+    db.push({...obj, id, status:'Draft', createdAt:now, updatedAt:now});
+    window._openId = id;
+  }
+  saveDB(db); renderRows(); alert('Draft saved to browser storage.');
+}
+function renderRows(){
+  const db = loadDB();
+  const tbody = q('#rows');
+  tbody.innerHTML = db.map(a=>`<tr>
+    <td>${a.id}</td><td>${a.disasterNumber||''}</td><td>${a.paCategory}</td>
+    <td>${CURRENCY.format(+a.eligibleCost||0)}</td>
+    <td>${(+a.eligibleCost)>=LARGE_THRESHOLD?'Large':'Small'}</td>
+    <td><span class='pill'>${a.status||'Draft'}</span></td>
+    <td>
+      <button class='secondary' type='button' onclick='openRec("${a.id}")'>Open</button>
+      <button class='ghost' type='button' onclick='delRec("${a.id}")'>Delete</button>
+    </td>
+  </tr>`).join('');
+}
+function openRec(id){
+  const db = loadDB();
+  const a = db.find(x=>x.id===id); if(!a) return;
+  window._openId = id;
+  setForm(a);
+  show('apply', document.querySelectorAll('nav button')[0]);
+}
+function delRec(id){
+  const db = loadDB().filter(x=>x.id!==id);
+  saveDB(db); if (window._openId===id) window._openId = null; renderRows();
+}
+function clearAll(){
+  if (!confirm('Clear all application drafts from this browser?')) return;
+  localStorage.removeItem('apps'); window._openId=null; renderRows();
+}
+function exportAll(){
+  const blob = new Blob([JSON.stringify(loadDB(),null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='pa_drafts.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+function importAll(e){
+  const file = e.target.files?.[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const arr = JSON.parse(reader.result);
+      if (!Array.isArray(arr)) throw new Error('Invalid format');
+      saveDB(arr); renderRows(); alert('Imported drafts.');
+    }catch(err){ alert('Import failed: ' + err.message); }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- Dossier ---------- */
+function compileDossier(){
+  const obj = currentForm();
+  const dossier = {
+    schema:"v1.1",
+    source:"prototype",
+    timestamp:new Date().toISOString(),
+    fiscalYear: FY,
+    thresholds:{smallProjectMin:SMALL_MIN, largeProject: LARGE_THRESHOLD},
+    grantsPortalPackage:{
+      applicantType: obj.applicantType,
+      disasterNumber: obj.disasterNumber,
+      category: obj.paCategory,
+      disasterType: obj.disasterType,
+      eligibleCost: Number(obj.eligibleCost||0),
+      insurance: Number(obj.insurance||0),
+      otherAid: Number(obj.otherAid||0),
+      federalSharePct: Number(obj.fedShare||75),
+      netEligible: Math.max(0, Number(obj.eligibleCost||0)-Number(obj.insurance||0)-Number(obj.otherAid||0)),
+      ddd: obj.ddd
+    }
+  };
+  const box = q('#jsonOut');
+  box.style.display='block';
+  box.textContent = JSON.stringify(dossier,null,2);
+  window._lastDossier = dossier;
+}
+function downloadDossier(){
+  if(!window._lastDossier) compileDossier();
+  const blob = new Blob([JSON.stringify(window._lastDossier,null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='pa_dossier.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+function submitApp(){
+  const db = loadDB();
+  if (!db.length){alert('Save a draft first.');return;}
+  const id = window._openId || db[db.length-1].id;
+  const rec = db.find(x=>x.id===id);
+  if(!rec){ alert('Open a draft first.'); return; }
+  rec.status='Submitted'; rec.updatedAt=new Date().toISOString();
+  saveDB(db); renderRows();
+  alert('Marked as Submitted (simulated upload to Grants Portal).');
+}
+
+/* ---------- Agent ---------- */
+const KB = [
+  {q:/\b(threshold|small|large|minimum)\b/i, a:()=>`FY${FY}: Small project minimum ${CURRENCY.format(SMALL_MIN)}, Large project threshold ${CURRENCY.format(LARGE_THRESHOLD)}.`},
+  {q:/eligib/i, a:'PA eligibility has four pillars: applicant, facility, work, and cost. Ensure documentation for each.'},
+  {q:/dob|duplicate|duplication/i, a:'Avoid Duplication of Benefits: deduct insurance/SBA/other aid. Provide attestations and documentation.'},
+  {q:/procure|contract|bid/i, a:'Follow Uniform Guidance procurement standards; keep RFPs, bids, and contracts on file.'},
+  {q:/share|match|cost\s*share/i, a:()=>`Default federal cost share is 75%. Your current entry is ${q('#fedShare').value || 75}%.`}
+];
+function add(type, text){
+  const div = document.createElement('div');
+  div.className = 'msg ' + (type==='me'?'me':'bot');
+  div.textContent = text;
+  q('#chat').appendChild(div);
+  div.scrollIntoView({block:'end'});
+}
+function send(){
+  const input = q('#chatInput');
+  const v = input.value.trim(); if(!v) return;
+  add('me', v);
+  const entry = KB.find(x=> x.q ? x.q.test(v) : false);
+  const a = entry ? (typeof entry.a==='function'?entry.a():entry.a) :
+            'Let’s focus on completing the form. Ask me about thresholds, eligibility, DOB, procurement, or cost share.';
+  add('bot', a);
+  input.value='';
+}
+q('#chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); send(); }});
+function seedExamples(){
+  ['What is the small project threshold?','How do I avoid duplication of benefits?','What is the federal share?']
+    .forEach(t=>add('bot', 'e.g., ' + t));
+}
+
+/* ---------- Voice (Web Speech API) ---------- */
+let recognition, listening=false;
+function toggleVoice(){
+  const btn = q('#voiceBtn');
+  if(listening){ try{ recognition.stop(); }catch{} return; }
+  try{
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR) throw new Error('Not supported');
+    recognition = new SR(); recognition.lang='en-US'; recognition.interimResults=false; recognition.maxAlternatives=1;
+    recognition.onstart = ()=>{ listening=true; btn.textContent='🛑 Stop Voice'; btn.setAttribute('aria-pressed','true'); add('bot','Listening... say: "cost 120000, insurance 10000, category E"'); };
+    recognition.onend = ()=>{ listening=false; btn.textContent='🎙️ Start Voice'; btn.setAttribute('aria-pressed','false'); };
+    recognition.onerror = (e)=>{ listening=false; alert('Voice error: '+ e.error); };
+    recognition.onresult = (e)=>{
+      const last = e.results[e.results.length-1][0].transcript;
+      add('me', last); parseVoice(last);
+    };
+    recognition.start();
+  }catch(err){ alert('Speech recognition not supported in this browser.'); }
+}
+function parseVoice(t){
+  const cost = t.match(/cost\s*(\d[\d,\.]*)/i); if(cost)  q('#eligibleCost').value=num(cost[1]);
+  const ins  = t.match(/insurance\s*(\d[\d,\.]*)/i); if(ins)   q('#insurance').value=num(ins[1]);
+  const other= t.match(/(sba|other)\s*(\d[\d,\.]*)/i); if(other)q('#otherAid').value=num(other[2]);
+  const cat  = t.match(/category\s*([A-G])/i); if(cat)   q('#paCategory').value=cat[1].toUpperCase();
+  ['#eligibleCost','#insurance','#otherAid'].forEach(sel=>fmtMoneyInput(q(sel)));
+  computeTotals();
+}
+
+/* ---------- Init ---------- */
+renderRows(); computeTotals();
+</script>
+</body>
+</html>
